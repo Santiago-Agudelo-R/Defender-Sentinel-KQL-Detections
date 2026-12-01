@@ -1,6 +1,6 @@
 # Defender-Sentinel-KQL-Detections
 
-Detection-as-code for **Microsoft Defender XDR** and **Microsoft Sentinel**: six KQL rules stored as YAML, each checked in CI by a metadata validator and by Microsoft's own Kusto parser against the documented table schemas.
+Detection-as-code for **Microsoft Defender XDR** and **Microsoft Sentinel**: seven KQL rules stored as YAML, each checked in CI by a metadata validator and by Microsoft's own Kusto parser against the documented table schemas.
 
 [![CI](https://github.com/Santiago-Agudelo-R/Defender-Sentinel-KQL-Detections/actions/workflows/ci.yml/badge.svg)](https://github.com/Santiago-Agudelo-R/Defender-Sentinel-KQL-Detections/actions/workflows/ci.yml)
 [![KQL](https://img.shields.io/badge/Language-KQL-0078D4.svg)](https://learn.microsoft.com/kusto/query/)
@@ -18,6 +18,7 @@ Detection-as-code for **Microsoft Defender XDR** and **Microsoft Sentinel**: six
 | [MDVM-004](detections/MDVM-004-high-exposure-exploitable-critical-vulnerabilities.yaml) | High-exposure devices ranked by Critical CVEs with public exploits, internet-facing first | Defender XDR | `DeviceTvmSoftwareVulnerabilities`, `...KB`, `DeviceInfo` | T1190, T1068 | Field experience | Hunting |
 | [SENTINEL-005](detections/SENTINEL-005-credential-dumping-lsass-access.yaml) | LSASS dumping via `comsvcs.dll` (name or ordinal 24), ProcDump by name or PID, `createdump`, and direct LSASS handle opens | Sentinel | `DeviceProcessEvents`, `DeviceEvents` | T1003.001 | SC-200 lab | Experimental |
 | [SENTINEL-006](detections/SENTINEL-006-azure-keyvault-mass-secret-retrieval.yaml) | One caller reading many **distinct** Key Vault secrets in an hour | Sentinel | `AzureDiagnostics` | T1555.006 | SC-200 lab | Experimental |
+| [ENTRA-007](detections/ENTRA-007-illicit-oauth-consent-high-risk-scopes.yaml) | Illicit OAuth consent or direct delegated/application permission grants carrying high-risk mail, file, directory or role-management scopes | Sentinel | `AuditLogs` | T1528, T1098.003 | SC-200 lab | Experimental |
 
 **Status** is enforced by the validator:
 

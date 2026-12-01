@@ -1,0 +1,100 @@
+id: ENTRA-007
+title: High-Risk OAuth Consent or Application Permission Grant in Entra ID
+basis: SC-200 lab
+platform: Microsoft Sentinel
+severity: High
+status: Experimental
+queryFrequency: PT1H
+queryPeriod: PT1H
+triggerOperator: gt
+triggerThreshold: 0
+tactics:
+  - Persistence
+  - CredentialAccess
+techniques:
+  - T1528
+  - T1098.003
+relevantTables:
+  - AuditLogs
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: FullName
+        columnName: InitiatedByUpn
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: InitiatedByIP
+  - entityType: CloudApplication
+    fieldMappings:
+      - identifier: Name
+        columnName: TargetAppName
+description: >-
+  Detects Entra ID OAuth consent events (Consent to application) and direct permission grants
+  (Add delegated permission grant, Add app role assignment to service principal) that grant
+  high-impact mail, file, directory or role-management permissions such as Mail.ReadWrite,
+  MailboxSettings.ReadWrite, Directory.ReadWrite.All, RoleManagement.ReadWrite.Directory or
+  Application.ReadWrite.All. Events are grouped by CorrelationId so multi-step consent operations
+  produce a single alert row. Expected noise: legitimate SaaS onboarding by tenant administrators.
+query: |
+  let HighRiskPermissions = dynamic([
+      'Mail.Read',
+      'Mail.ReadWrite',
+      'Mail.Send',
+      'MailboxSettings.ReadWrite',
+      'Files.ReadWrite.All',
+      'Sites.FullControl.All',
+      'Directory.ReadWrite.All',
+      'RoleManagement.ReadWrite.Directory',
+      'Application.ReadWrite.All',
+      'AppRoleAssignment.ReadWrite.All',
+      'PrivilegedAccess.ReadWrite.AzureAD',
+      'full_access_as_app'
+  ]);
+  let ConsentOperations = dynamic([
+      'Consent to application',
+      'Add delegated permission grant',
+      'Add app role assignment to service principal'
+  ]);
+  AuditLogs
+  | where TimeGenerated > ago(1h)
+  | where OperationName in~ (ConsentOperations)
+  | where Result =~ 'success'
+  | extend
+      InitiatedByUpn = coalesce(tostring(InitiatedBy.user.userPrincipalName), tostring(InitiatedBy.app.displayName)),
+      InitiatedByIP = tostring(InitiatedBy.user.ipAddress)
+  | mv-expand TargetResource = TargetResources
+  | extend
+      ResourceType = tostring(TargetResource.type),
+      ResourceName = tostring(TargetResource.displayName),
+      ModifiedProps = TargetResource.modifiedProperties
+  | mv-expand ModifiedProp = iff(array_length(ModifiedProps) > 0, ModifiedProps, dynamic([{}]))
+  | extend
+      PropName = tostring(ModifiedProp.displayName),
+      PropValue = trim('"', tostring(ModifiedProp.newValue))
+  | extend
+      AppNameCandidate = iff(ResourceType =~ 'ServicePrincipal' and isnotempty(ResourceName), ResourceName, ''),
+      AdminConsentCandidate = iff(PropName =~ 'ConsentContext.IsAdminConsent', PropValue, ''),
+      RawPermissionText = iff(
+          PropName in~ ('ConsentAction.Permissions', 'DelegatedPermissionGrant.Scope', 'AppRole.Value'),
+          PropValue,
+          '')
+  | mv-expand Token = extract_all(@"([A-Za-z0-9_]+\.[A-Za-z0-9_.]+|full_access_as_app)", RawPermissionText)
+  | extend MatchedScope = tostring(Token)
+  | summarize
+      arg_max(TimeGenerated, OperationName, InitiatedByUpn, InitiatedByIP),
+      TargetAppName = take_anyif(AppNameCandidate, isnotempty(AppNameCandidate)),
+      IsAdminConsent = take_anyif(AdminConsentCandidate, isnotempty(AdminConsentCandidate)),
+      GrantedHighRiskScopes = make_set_if(MatchedScope, MatchedScope in~ (HighRiskPermissions), 25)
+      by CorrelationId
+  | where array_length(GrantedHighRiskScopes) > 0
+  | project
+      TimeGenerated,
+      OperationName,
+      TargetAppName,
+      IsAdminConsent,
+      GrantedHighRiskScopes,
+      InitiatedByUpn,
+      InitiatedByIP,
+      CorrelationId
+  | order by TimeGenerated desc

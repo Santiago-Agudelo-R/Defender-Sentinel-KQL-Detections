@@ -18,7 +18,7 @@ def test_all_repository_detections_pass_validation() -> None:
     detections_dir = repo_root / "detections"
     rules, errors = validate_directory(detections_dir)
     assert errors == []
-    assert len(rules) == 6
+    assert len(rules) == 7
 
 
 def test_duration_parser_accepts_valid_iso8601_and_rejects_invalid() -> None:

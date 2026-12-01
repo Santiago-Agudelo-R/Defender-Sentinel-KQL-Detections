@@ -2,6 +2,11 @@
 
 All notable changes to **Defender-Sentinel-KQL-Detections** are documented in this file.
 
+## [1.3.0] - 2026-11-30
+
+### Added
+- **ENTRA-007 (`detections/ENTRA-007-illicit-oauth-consent-high-risk-scopes.yaml`):** Detects Entra ID OAuth consent events (`Consent to application`) and direct permission grants (`Add delegated permission grant`, `Add app role assignment to service principal`) carrying high-risk mail, file, directory or role-management permissions (`Mail.ReadWrite`, `MailboxSettings.ReadWrite`, `Directory.ReadWrite.All`, `RoleManagement.ReadWrite.Directory`, `Application.ReadWrite.All`), grouped by `CorrelationId` (`T1528`, `T1098.003`).
+
 ## [1.2.1] - 2026-11-21
 
 ### Fixed
